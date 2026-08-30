@@ -25,6 +25,8 @@ import { logger } from "../../utils/logger.js";
 import { t } from "../../i18n/index.js";
 import { foregroundSessionState } from "../../app/managers/foreground-session-state-manager.js";
 import { assistantRunState } from "../../app/managers/assistant-run-state-manager.js";
+import { parallelSessionService } from "../../app/services/parallel-session-service.js";
+import { config } from "../../config.js";
 import {
   attachToSession,
   detachAttachedSession,
@@ -259,6 +261,27 @@ export async function processUserPrompt(
 
   const sessionIsBusy = await isSessionBusy(currentSession.id, currentSession.directory);
   if (sessionIsBusy) {
+    if (config.bot.parallelSessionsEnabled && parallelSessionService.canSpawn()) {
+      logger.info(
+        `[Bot] Session busy, spawning parallel session (active=${parallelSessionService.activeCount()})`,
+      );
+
+      const spawned = await parallelSessionService.spawn(ctx, { text: input.text }, {
+        ensureEventSubscription,
+      });
+
+      if (spawned) {
+        await ctx.reply(
+          t("bot.session_busy") + `\n\n🔄 Running in background (active tasks: ${parallelSessionService.activeCount()}). You'll see results here.`,
+        );
+        return true;
+      }
+
+      logger.info(`[Bot] Parallel spawn failed, falling back to queue`);
+      await ctx.reply(t("bot.session_busy"));
+      return false;
+    }
+
     logger.info(`[Bot] Ignoring new prompt: session ${currentSession.id} is busy`);
     await ctx.reply(t("bot.session_busy"));
     return false;

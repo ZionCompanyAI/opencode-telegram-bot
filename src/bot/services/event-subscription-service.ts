@@ -80,6 +80,7 @@ import {
 } from "../messages/thinking-rendering.js";
 import { deliverExternalUserInputNotification } from "../messages/external-user-input-notification.js";
 import { dispatchNextQueuedPrompt } from "../handlers/prompt-queue-dispatch.js";
+import { parallelSessionService } from "../../app/services/parallel-session-service.js";
 import {
   backgroundSessionTracker,
   type BackgroundSessionNotification,
@@ -1127,6 +1128,21 @@ class EventSubscriptionService implements BotEventSubscriptionService {
 
       const currentSession = getCurrentSession();
       if (!currentSession || currentSession.id !== sessionId) {
+        if (parallelSessionService.isParallelEnabled()) {
+          parallelSessionService.markComplete(sessionId);
+          if (this.botInstance && this.chatIdInstance) {
+            try {
+              const keyboard = this.getCurrentReplyKeyboard();
+              await this.botInstance.api.sendMessage(
+                this.chatIdInstance,
+                "✅ Background task completed.",
+                { ...(keyboard ? { reply_markup: keyboard } : {}) },
+              );
+            } catch (err) {
+              logger.error("[Bot] Failed to send parallel session completion notice:", err);
+            }
+          }
+        }
         foregroundSessionState.markIdle(sessionId);
         await scheduledTaskRuntime.flushDeferredDeliveries();
         return;
@@ -1182,6 +1198,21 @@ class EventSubscriptionService implements BotEventSubscriptionService {
 
       const currentSession = getCurrentSession();
       if (!currentSession || currentSession.id !== sessionId) {
+        if (parallelSessionService.isParallelEnabled()) {
+          parallelSessionService.markComplete(sessionId);
+          if (this.botInstance && this.chatIdInstance) {
+            try {
+              const keyboard = this.getCurrentReplyKeyboard();
+              await this.botInstance.api.sendMessage(
+                this.chatIdInstance,
+                `❌ Background task failed: ${message || "unknown error"}`,
+                { ...(keyboard ? { reply_markup: keyboard } : {}) },
+              );
+            } catch (err) {
+              logger.error("[Bot] Failed to send parallel session error notice:", err);
+            }
+          }
+        }
         clearPromptResponseMode(sessionId);
           this.clearAssistantResponseSession(sessionId, "session_error_not_current");
         this.toolCallStreamer.clearSession(sessionId, "session_error_not_current");

@@ -212,7 +212,9 @@ export const config = {
     projectsListLimit: getOptionalPositiveIntEnvVar("PROJECTS_LIST_LIMIT", 10),
     commandsListLimit: getOptionalPositiveIntEnvVar("COMMANDS_LIST_LIMIT", 10),
     modelsListLimit: getOptionalPositiveIntEnvVar("MODELS_LIST_LIMIT", 10),
-    taskLimit: getOptionalPositiveIntEnvVar("TASK_LIMIT", 10),
+        taskLimit: getOptionalPositiveIntEnvVar("TASK_LIMIT", 10),
+        parallelSessionsEnabled: getOptionalBooleanEnvVar("PARALLEL_SESSIONS_ENABLED", false),
+        maxParallelSessions: getOptionalPositiveIntEnvVar("MAX_PARALLEL_SESSIONS", 3),
     scheduledTaskExecutionTimeoutMinutes: getOptionalPositiveIntEnvVar(
       "SCHEDULED_TASK_EXECUTION_TIMEOUT_MINUTES",
       120,
